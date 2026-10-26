@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Medas\StorageManagerTests\Integration;
 
-use Medas\Core\Types\Uuid;
+use Medas\Core\Interfaces\Uuid;
 use Medas\EntityManager\Repository;
 use Medas\StorageManagerTests\Entities\{
     Migrations\StoredEntity,

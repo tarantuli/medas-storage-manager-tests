@@ -55,12 +55,13 @@ trait TestStorage
             throw new Exceptions\FailedToReadClassNameFromMigrationContent($migration);
         }
 
-        $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'medas-test-migrations';
+        // Inside the working directory, which file-system's allowed-base-paths permits by default
+        $directory = getcwd() . DIRECTORY_SEPARATOR . 'var' . DIRECTORY_SEPARATOR . 'medas-test-migrations';
         $fileName = $directory . DIRECTORY_SEPARATOR . $match[1] . '.php';
 
         // Prepare the migration test directory
         if (!file_exists($directory)) {
-            mkdir($directory);
+            mkdir($directory, recursive: true);
         }
         else {
             foreach (glob($directory . DIRECTORY_SEPARATOR . '*') as $existingFile) {
@@ -68,7 +69,9 @@ trait TestStorage
             }
         }
 
-        // Execute the migration
+        // Execute the migration, without printing the executed migrations into the test output
+        ob_start();
+
         try {
             file_put_contents($fileName, $migration);
 
@@ -78,6 +81,8 @@ trait TestStorage
         }
 
         finally{
+            ob_end_clean();
+
             if (file_exists($fileName)) {
                 unlink($fileName);
             }

@@ -26,30 +26,64 @@ trait ConsoleCommandsTest
     {
         $this->controller()->deleteStore($this->store('new_stored_entities'));
 
-        $directory = $this->getDirectory();
-        $initialCount = count(glob($directory . '/*'));
+        $initialCount = count($this->migrationFiles());
 
-        $this->makeMigration();
+        try {
+            $this->makeMigration();
 
-        self::assertCount($initialCount + 1, glob($directory . '/*'));
-
-        $this->cleanUp();
+            self::assertCount($initialCount + 1, $this->migrationFiles());
+        }
+        finally {
+            $this->cleanUp();
+        }
     }
 
     public function testMigrateCommand(): void
     {
-        $aPrioriCount = count(service(MigrationManager::class)->processedMigrations());
+        $aPriori = service(MigrationManager::class)->processedMigrations();
 
-        $this->makeMigration();
+        try {
+            $this->makeMigration();
 
-        service(MigrateCommand::class)->process(new CommandInput([], []));
+            // Without printing the executed migrations into the test output
+            ob_start();
 
-        self::assertCount(
-            $aPrioriCount + 1,
-            service(MigrationManager::class)->processedMigrations()
+            try {
+                service(MigrateCommand::class)->process(new CommandInput([], []));
+            }
+            finally {
+                ob_end_clean();
+            }
+
+            $processed = array_filter(
+                array_diff(service(MigrationManager::class)->processedMigrations(), $aPriori),
+                fn(string $migration) => !$this->isMigrationStoreMigration($migration)
+            );
+
+            self::assertCount(1, $processed);
+        }
+        finally {
+            $this->cleanUp();
+        }
+    }
+
+    /**
+     * The migration files, without the one creating the migrations store: it is generated
+     * along with the first migration in a directory and only runs while the store is missing
+     *
+     * @return string[]
+     */
+    private function migrationFiles(): array
+    {
+        return array_filter(
+            glob($this->getDirectory() . '/*'),
+            fn(string $file) => !$this->isMigrationStoreMigration(basename($file, '.php'))
         );
+    }
 
-        $this->cleanUp();
+    private function isMigrationStoreMigration(string $migration): bool
+    {
+        return str_ends_with($migration, 'Migration00000000000000000000');
     }
 
     private function makeMigration(): void
