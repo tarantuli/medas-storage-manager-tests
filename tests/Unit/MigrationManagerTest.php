@@ -40,6 +40,12 @@ class MigrationManagerTest extends BaseHappyPathTests
         self::assertCount(1, $records, 'Migration should only be recorded once');
     }
 
+    // Whatever the migrations store is configured as: the default is not this test's to know.
+    private function migrationsStore(): string
+    {
+        return service(MigrationStoreManager::class)->store()->name();
+    }
+
     public function testAlreadyExecutedMigrationIsSkipped(): void
     {
         $this->migrate();
@@ -60,12 +66,6 @@ class MigrationManagerTest extends BaseHappyPathTests
         $directory = realpath(__DIR__ . '/../../src/TestMigrations');
 
         service(MigrationManager::class)->migrate($directory);
-    }
-
-    // Whatever the migrations store is configured as: the default is not this test's to know.
-    private function migrationsStore(): string
-    {
-        return service(MigrationStoreManager::class)->store()->name();
     }
 
     protected function setUpStores(): void

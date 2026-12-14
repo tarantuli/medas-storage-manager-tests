@@ -55,8 +55,7 @@ class UnitOfWorkOrderingTest extends BaseHappyPathTests
 
     private function stubAction(FakeStorage $storage, Priority $priority): Action
     {
-        return new class($storage, $priority)extends BaseAction
-        {
+        return new class($storage, $priority) extends BaseAction {
             public function __construct(FakeStorage $storage, Priority $priority)
             {
                 parent::__construct($storage, $priority);

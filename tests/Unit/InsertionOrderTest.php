@@ -5,8 +5,12 @@ declare(strict_types=1);
 namespace Medas\StorageManagerTests\Unit;
 
 use Medas\StorageManager\Exceptions\ReferenceCycleBetweenNewEntities;
-use Medas\StorageManagerTests\Entities\Cycles\{Chicken, Egg};
-use Medas\StorageManagerTests\Entities\InsertionOrder\{Novel, Writer};
+use Medas\StorageManagerTests\Entities\{
+    Cycles\Chicken,
+    Cycles\Egg,
+    InsertionOrder\Novel,
+    InsertionOrder\Writer
+};
 
 // New entities are inserted after the new entities they refer to, whatever order they
 // were persisted in, because the database checks a foreign key as the row goes in.
@@ -16,7 +20,6 @@ class InsertionOrderTest extends BaseHappyPathTests
     {
         $novel = new Novel();
         $writer = new Writer();
-
         $novel->id = 1;
         $novel->title = 'The Analytical Engine';
         $writer->id = 7;
@@ -36,14 +39,11 @@ class InsertionOrderTest extends BaseHappyPathTests
     {
         $chicken = new Chicken();
         $egg = new Egg();
-
         $chicken->hatchedFrom = $egg;
         $egg->laidBy = $chicken;
 
         $this->entityManager->persist($chicken, $egg);
-
         $this->expectException(ReferenceCycleBetweenNewEntities::class);
-
         $this->entityManager->flush();
     }
 

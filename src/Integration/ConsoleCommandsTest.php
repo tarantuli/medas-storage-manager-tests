@@ -38,6 +38,20 @@ trait ConsoleCommandsTest
         }
     }
 
+    /**
+     * The migration files, without the one creating the migrations store: it is generated
+     * along with the first migration in a directory and only runs while the store is missing
+     *
+     * @return string[]
+     */
+    private function migrationFiles(): array
+    {
+        return array_filter(
+            glob($this->getDirectory() . '/*'),
+            fn(string $file) => !$this->isMigrationStoreMigration(basename($file, '.php'))
+        );
+    }
+
     public function testMigrateCommand(): void
     {
         $aPriori = service(MigrationManager::class)->processedMigrations();
@@ -67,25 +81,6 @@ trait ConsoleCommandsTest
         }
     }
 
-    /**
-     * The migration files, without the one creating the migrations store: it is generated
-     * along with the first migration in a directory and only runs while the store is missing
-     *
-     * @return string[]
-     */
-    private function migrationFiles(): array
-    {
-        return array_filter(
-            glob($this->getDirectory() . '/*'),
-            fn(string $file) => !$this->isMigrationStoreMigration(basename($file, '.php'))
-        );
-    }
-
-    private function isMigrationStoreMigration(string $migration): bool
-    {
-        return str_ends_with($migration, 'Migration00000000000000000000');
-    }
-
     private function makeMigration(): void
     {
         $this->setMigrationEntityDirectory();
@@ -108,6 +103,11 @@ trait ConsoleCommandsTest
             : null;
 
         $configManager->setValue($path, [realpath(__DIR__ . '/../Entities/Migrations')]);
+    }
+
+    private function isMigrationStoreMigration(string $migration): bool
+    {
+        return str_ends_with($migration, 'Migration00000000000000000000');
     }
 
     private function cleanUp(): void
