@@ -7,6 +7,7 @@ namespace Medas\StorageManagerTests;
 use Medas\EntityManager\EntityManager;
 use Medas\MigrationBuilder\{
     MigrationFactory,
+    MigrationFactory\MigrationClassCodeBuilder,
     MigrationFactory\MigrationStoreFileBuilder,
     MigrationFactory\Settings
 };
@@ -14,7 +15,8 @@ use Medas\StorageManager\{
     Interfaces\Storage,
     Interfaces\StorageController,
     Interfaces\Store,
-    Migrations\MigrationManager
+    Migrations\MigrationManager,
+    Migrations\MigrationStoreManager
 };
 
 trait TestStorage
@@ -24,6 +26,13 @@ trait TestStorage
     abstract protected function store(string $name): Store;
 
     abstract protected function controller(): StorageController;
+
+    /**
+     * Not the store migration's own magic class name: a test run also loads that one from
+     * the suite's migrations directory, and a class cannot be declared twice. Sorting
+     * before any timestamped migration, it runs first.
+     */
+    private const string TEST_STORE_MIGRATION_CLASS_NAME = 'Migration00000000000000000001';
 
     private EntityManager $entityManager;
 
@@ -84,10 +93,7 @@ trait TestStorage
         try {
             file_put_contents($fileName, $migration);
 
-            // Without it, a test that runs first on an empty storage fails, because there is
-            // no migrations store to register the execution in; once the store exists, the
-            // migration manager skips it
-            service(MigrationStoreFileBuilder::class)->ensureFileExists($directory);
+            $this->addMigrationStoreMigration($directory);
 
             $manager = service(MigrationManager::class);
 
@@ -104,5 +110,24 @@ trait TestStorage
                 rmdir($directory);
             }
         }
+    }
+
+    /**
+     * Without it, a test that runs first on an empty storage fails: there is no migrations
+     * store to register the execution in
+     */
+    private function addMigrationStoreMigration(string $directory): void
+    {
+        $className = self::TEST_STORE_MIGRATION_CLASS_NAME;
+
+        if (service(MigrationStoreManager::class)->storeExists()
+                || class_exists('Medas\\Migrations\\' . $className, false)) {
+            return;
+        }
+
+        $classCode = service(MigrationClassCodeBuilder::class)
+            ->build($className, service(MigrationStoreFileBuilder::class)->blueprint());
+
+        file_put_contents($directory . DIRECTORY_SEPARATOR . $className . '.php', $classCode);
     }
 }
