@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace Medas\StorageManagerTests;
 
 use Medas\EntityManager\EntityManager;
-use Medas\MigrationBuilder\{MigrationFactory, MigrationFactory\Settings};
+use Medas\MigrationBuilder\{
+    MigrationFactory,
+    MigrationFactory\MigrationStoreFileBuilder,
+    MigrationFactory\Settings
+};
 use Medas\StorageManager\{
     Interfaces\Storage,
     Interfaces\StorageController,
@@ -56,7 +60,12 @@ trait TestStorage
         }
 
         // Inside the working directory, which file-system's allowed-base-paths permits by default
-        $directory = getcwd() . DIRECTORY_SEPARATOR . 'var' . DIRECTORY_SEPARATOR . 'medas-test-migrations';
+        $directory = getcwd()
+            . DIRECTORY_SEPARATOR
+            . 'var'
+            . DIRECTORY_SEPARATOR
+            . 'medas-test-migrations';
+
         $fileName = $directory . DIRECTORY_SEPARATOR . $match[1] . '.php';
 
         // Prepare the migration test directory
@@ -75,16 +84,20 @@ trait TestStorage
         try {
             file_put_contents($fileName, $migration);
 
+            // Without it, a test that runs first on an empty storage fails, because there is
+            // no migrations store to register the execution in; once the store exists, the
+            // migration manager skips it
+            service(MigrationStoreFileBuilder::class)->ensureFileExists($directory);
+
             $manager = service(MigrationManager::class);
 
             $manager->migrate($directory);
         }
-
-        finally{
+        finally {
             ob_end_clean();
 
-            if (file_exists($fileName)) {
-                unlink($fileName);
+            foreach (glob($directory . DIRECTORY_SEPARATOR . '*') as $executedFile) {
+                unlink($executedFile);
             }
 
             if (is_dir($directory)) {
